@@ -7,7 +7,8 @@
       "NVDA", "AVGO", "MU", "ARM", "TSM", "INTC",
       "WDC", "STX", "AMAT", "LRCX", "MRVL", "COHR",
       "LITE", "FN", "AAOI", "CRDO", "ALAB", "SMCI",
-      "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB"
+      "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB",
+      "ALGM", "EQIX", "DLR"
     ]
   },
   {
@@ -37,7 +38,8 @@
     "tickers": [
       "SYM", "SERV", "ISRG", "SYK", "MDT", "TER",
       "GXO", "AME", "PH", "ROK", "MOG-A", "ON",
-      "ADI", "MBLY", "AMBA", "TEL", "APH", "KEYS"
+      "ADI", "MBLY", "AMBA", "TEL", "APH", "KEYS",
+      "FANUY", "YASKY", "HSYJY", "LAZR"
     ]
   },
   {
@@ -56,7 +58,8 @@
     "tickers": [
       "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
       "GLD", "NEM", "GOLD", "COPX", "FCX", "SCCO",
-      "XBI", "TEM", "RXRX", "ABSI"
+      "XBI", "TEM", "RXRX", "ABSI",
+      "ARKG", "GNOM", "HEAL", "HTEC"
     ]
   }
 ]

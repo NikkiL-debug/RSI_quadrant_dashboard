@@ -119,6 +119,7 @@ DEFAULT_PANELS = [
             "WDC", "STX", "AMAT", "LRCX", "MRVL", "COHR",
             "LITE", "FN", "AAOI", "CRDO", "ALAB", "SMCI",
             "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB",
+            "ALGM", "EQIX", "DLR",
         ],
     },
     {
@@ -149,6 +150,7 @@ DEFAULT_PANELS = [
             "SYM", "SERV", "ISRG", "SYK", "MDT", "TER",
             "GXO", "AME", "PH", "ROK", "MOG-A", "ON",
             "ADI", "MBLY", "AMBA", "TEL", "APH", "KEYS",
+            "FANUY", "YASKY", "HSYJY", "LAZR",
         ],
     },
     {
@@ -168,6 +170,7 @@ DEFAULT_PANELS = [
             "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
             "GLD", "NEM", "GOLD", "COPX", "FCX", "SCCO",
             "XBI", "TEM", "RXRX", "ABSI",
+            "ARKG", "GNOM", "HEAL", "HTEC",
         ],
     },
 ]
@@ -223,6 +226,48 @@ def load_watchlist(path=None):
     if not panels:
         return DEFAULT_PANELS, "内置默认", "watchlist.json 里没有可用板块（每个板块需有 title 和非空 tickers），已回退内置默认清单"
     return panels, "watchlist.json", ""
+
+
+def write_watchlist(panels, path=None):
+    """把板块清单写回 watchlist.json。返回 (ok, err)。"""
+    path = Path(path) if path is not None else WATCHLIST_FILE
+    payload = [
+        {
+            "id": str(p.get("id", "")),
+            "title": str(p.get("title", "")),
+            "benchmark": str(p.get("benchmark", "")),
+            "tickers": list(p.get("tickers", [])),
+        }
+        for p in panels
+    ]
+    try:
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as exc:
+        return False, f"写入 watchlist.json 失败：{exc}（云端容器若为只读，请直接改 GitHub 上的 watchlist.json）"
+    return True, ""
+
+
+# 常见基准 / 大盘 ETF 的中文说明（用在基准下拉栏里，方便认代码）
+BENCH_NOTES = {
+    "SMH": "半导体 ETF",
+    "IGV": "软件 ETF",
+    "ITA": "航空与国防 ETF",
+    "BOTZ": "机器人与人工智能 ETF",
+    "XLU": "公用事业 ETF",
+    "IBIT": "比特币现货 ETF",
+    "SPY": "标普 500 ETF",
+    "QQQ": "纳斯达克 100 ETF",
+    "XLK": "科技 ETF",
+    "SOXX": "半导体 ETF（同类）",
+}
+
+
+def bench_label(code: str, panels: list) -> str:
+    """基准下拉栏的显示文字：代码 · 中文名（用在哪个板块）。"""
+    note = BENCH_NOTES.get(code)
+    owners = [p["title"] for p in panels if p.get("benchmark") == code]
+    tail = f"{'、'.join(owners)} 基准" if owners else "通用大盘基准"
+    return f"{code} · {note}（{tail}）" if note else f"{code}（{tail}）"
 
 
 PANELS, WATCHLIST_SOURCE, WATCHLIST_NOTE = load_watchlist()
@@ -759,12 +804,12 @@ with top_l:
     st.markdown("## 📊 Wilder RSI 趋势与动量四象限看板")
     st.caption("横轴 RSI(5) 看短周期资金爆发，纵轴 RSI(14) 看布朗中期趋势；点击任意气泡即可在底部查看 25 日 K 线与止损体检。")
 
-# ---- 侧边栏：临时试算标的（仅本次会话有效，不写入 watchlist.json） ----
+# ---- 侧边栏：临时试算标的（本次会话有效；可一键加入/移出 watchlist.json） ----
 with st.sidebar:
     st.markdown("### 🧪 临时试算标的")
     st.caption(
         "粘贴任意 Yahoo 代码（逗号 / 空格 / 换行分隔），回车即单独出图。"
-        "只对本次会话有效，不改 watchlist.json；清空输入框即恢复下面的默认板块。"
+        "只对本次会话有效；清空输入框即恢复默认板块。"
     )
     custom_raw = st.text_area(
         "自定义标的",
@@ -778,9 +823,10 @@ with st.sidebar:
         if _b and _b not in bench_choices:
             bench_choices.append(_b)
     custom_bench = st.selectbox(
-        "基准标的（只用于板块标题上的 RSI 展示）",
+        "基准标的（显示在板块标题上）",
         options=bench_choices,
         index=0,
+        format_func=lambda code: bench_label(code, PANELS),
         key="custom_benchmark",
     )
 
@@ -794,6 +840,76 @@ for _tok in _sep_fixed.split():
         custom_tickers.append(_sym)
 custom_mode = bool(custom_tickers)
 
+
+def apply_watchlist_change(action: str, tickers: list, panel_idx: int):
+    """把 tickers 加入/移出目标板块并写回 watchlist.json，返回 (ok, msg)。"""
+    panels = [{**p, "tickers": list(p["tickers"])} for p in PANELS]
+    target = panels[panel_idx]
+    if action == "add":
+        changed = [t for t in tickers if t not in target["tickers"]]
+        if not changed:
+            return True, f"这 {len(tickers)} 只都已在「{target['title']}」里，无需重复加入。"
+        target["tickers"].extend(changed)
+        msg = f"已加入「{target['title']}」：{', '.join(changed)}（该板块现有 {len(target['tickers'])} 只）"
+    else:
+        changed = [t for t in tickers if t in target["tickers"]]
+        if not changed:
+            return True, f"「{target['title']}」里没有 {', '.join(tickers)}，无需移除。"
+        remaining = [t for t in target["tickers"] if t not in changed]
+        if not remaining:
+            return False, f"「{target['title']}」移除后就空了，至少保留 1 只标的。"
+        target["tickers"] = remaining
+        msg = f"已从「{target['title']}」移除：{', '.join(changed)}（该板块现有 {len(remaining)} 只）"
+        still = [
+            f"{', '.join(t for t in changed if t in p['tickers'])} 还在「{p['title']}」"
+            for p in panels
+            if p is not target and any(t in p["tickers"] for t in changed)
+        ]
+        if still:
+            msg += "；" + "；".join(still)
+    ok, err = write_watchlist(panels)
+    if not ok:
+        return False, err
+    if WATCHLIST_SOURCE != "watchlist.json":
+        msg += "（原 watchlist.json 缺失或有误，已按当前清单重写）"
+    return True, msg
+
+
+with st.sidebar:
+    if custom_tickers:
+        _default_idx = next(
+            (i for i, p in enumerate(PANELS) if p["benchmark"] == custom_bench), 0
+        )
+        target_idx = st.selectbox(
+            "目标板块（加入 / 移除下面这组标的）",
+            options=list(range(len(PANELS))),
+            index=_default_idx,
+            format_func=lambda i: f"{PANELS[i]['title']}（{len(PANELS[i]['tickers'])} 只）",
+            key=f"wl_target_panel_{PANELS[_default_idx]['id']}",
+        )
+        _c1, _c2 = st.columns(2)
+        _add_clicked = _c1.button("➕ 加入该板块", use_container_width=True, key="wl_add_btn")
+        _rem_clicked = _c2.button("➖ 从该板块移除", use_container_width=True, key="wl_remove_btn")
+        if _add_clicked or _rem_clicked:
+            _ok, _msg = apply_watchlist_change(
+                "add" if _add_clicked else "remove", custom_tickers, target_idx
+            )
+            st.session_state["wl_flash"] = (_ok, _msg)
+            st.rerun()
+        st.caption("⚠️ 按钮改的是当前运行实例里的 watchlist.json，重启 / 重新部署后会回到 GitHub 版本；要永久生效请改 GitHub 上的 watchlist.json。")
+    else:
+        st.caption("在框里填好代码后，这里会出现「加入板块 / 从板块移除」按钮。")
+
+    if st.session_state.get("wl_flash"):
+        _ok, _msg = st.session_state.pop("wl_flash")
+        (st.success if _ok else st.error)(_msg)
+
+    _unique_cnt = len({t for p in PANELS for t in p["tickers"]})
+    st.caption(f"当前清单：{WATCHLIST_SOURCE}（{len(PANELS)} 个板块 · {_unique_cnt} 只标的）")
+    if WATCHLIST_NOTE:
+        st.warning(WATCHLIST_NOTE)
+    st.caption("长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
+
 if custom_mode:
     active_panels = [
         {
@@ -805,11 +921,6 @@ if custom_mode:
     ]
 else:
     panel_titles = [p["title"] for p in PANELS]
-    with st.sidebar:
-        st.caption(f"当前清单：{WATCHLIST_SOURCE}（{len(PANELS)} 个板块）")
-        if WATCHLIST_NOTE:
-            st.warning(WATCHLIST_NOTE)
-        st.caption("想长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
 
 with top_r:
     if custom_mode:
