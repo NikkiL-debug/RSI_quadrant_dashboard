@@ -1,6 +1,4 @@
-import base64
 import json
-import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -182,7 +180,6 @@ DEFAULT_PANELS = [
 #     日常增删标的只改 watchlist.json，不用碰这份代码。
 # =============================================================================
 WATCHLIST_FILE = Path(__file__).with_name("watchlist.json")
-PERSONAL_QUERY_KEY = "my"
 
 
 def clean_tickers(value) -> list:
@@ -197,8 +194,16 @@ def clean_tickers(value) -> list:
     return out
 
 
-def normalize_panels(raw) -> list:
-    """规范化板块清单（list 或 {"panels": [...]}），丢弃无效项。"""
+def load_watchlist(path=None):
+    """读取 watchlist.json。返回 (panels, source, note)；任何异常都回退内置默认清单。"""
+    path = Path(path) if path is not None else WATCHLIST_FILE
+    if not path.exists():
+        return DEFAULT_PANELS, "内置默认", "未找到 watchlist.json，已使用内置默认清单"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        return DEFAULT_PANELS, "内置默认", f"watchlist.json 解析失败（{exc}），已回退内置默认清单"
+
     if isinstance(raw, dict):  # 兼容 {"panels": [...]} 的写法
         raw = raw.get("panels")
     panels, seen_titles = [], set()
@@ -218,12 +223,15 @@ def normalize_panels(raw) -> list:
                 "tickers": tickers,
             }
         )
-    return panels
+    if not panels:
+        return DEFAULT_PANELS, "内置默认", "watchlist.json 里没有可用板块（每个板块需有 title 和非空 tickers），已回退内置默认清单"
+    return panels, "watchlist.json", ""
 
 
-def dump_panels(panels) -> list:
-    """导出成 JSON 友好的结构（只保留 4 个字段）。"""
-    return [
+def write_watchlist(panels, path=None):
+    """把板块清单写回 watchlist.json。返回 (ok, err)。"""
+    path = Path(path) if path is not None else WATCHLIST_FILE
+    payload = [
         {
             "id": str(p.get("id", "")),
             "title": str(p.get("title", "")),
@@ -232,39 +240,11 @@ def dump_panels(panels) -> list:
         }
         for p in panels
     ]
-
-
-def load_watchlist(path=None):
-    """读取 watchlist.json。返回 (panels, source, note)；任何异常都回退内置默认清单。"""
-    path = Path(path) if path is not None else WATCHLIST_FILE
-    if not path.exists():
-        return DEFAULT_PANELS, "内置默认", "未找到 watchlist.json，已使用内置默认清单"
     try:
-        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except Exception as exc:
-        return DEFAULT_PANELS, "内置默认", f"watchlist.json 解析失败（{exc}），已回退内置默认清单"
-    panels = normalize_panels(raw)
-    if not panels:
-        return DEFAULT_PANELS, "内置默认", "watchlist.json 里没有可用板块（每个板块需有 title 和非空 tickers），已回退内置默认清单"
-    return panels, "watchlist.json", ""
-
-
-def encode_personal(panels) -> str:
-    """把个人清单压缩编码成可放进 URL 的字符串（刷新 / 收藏链接不丢）。"""
-    raw = json.dumps(dump_panels(panels), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return base64.urlsafe_b64encode(zlib.compress(raw, 9)).decode("ascii")
-
-
-def decode_personal(token):
-    """从链接里的 ?my= 还原个人清单；解析不了返回 None。"""
-    if not token or not isinstance(token, str):
-        return None
-    try:
-        raw = zlib.decompress(base64.urlsafe_b64decode(token.encode("ascii")))
-        panels = normalize_panels(json.loads(raw.decode("utf-8")))
-    except Exception:
-        return None
-    return panels or None
+        return False, f"写入 watchlist.json 失败：{exc}（云端容器若为只读，请直接改 GitHub 上的 watchlist.json）"
+    return True, ""
 
 
 # 常见基准 / 大盘 ETF 的中文说明（用在基准下拉栏里，方便认代码）
@@ -305,18 +285,7 @@ def bench_label(code: str, panels: list) -> str:
     return f"{head}｜{tail}"
 
 
-SERVER_PANELS, WATCHLIST_SOURCE, WATCHLIST_NOTE = load_watchlist()
-
-# 个人清单：存放在 session_state + 当前链接的 ?my= 参数里，只影响自己，不改服务器上的 watchlist.json
-if "my_watchlist" not in st.session_state:
-    try:
-        _url_token = st.query_params.get(PERSONAL_QUERY_KEY)
-    except Exception:
-        _url_token = None
-    st.session_state["my_watchlist"] = decode_personal(_url_token)
-
-PANELS = st.session_state["my_watchlist"] or SERVER_PANELS
-PERSONAL_MODE = bool(st.session_state["my_watchlist"])
+PANELS, WATCHLIST_SOURCE, WATCHLIST_NOTE = load_watchlist()
 
 CACHE_TTL = 1800
 STALE_MAX_DAYS = 5
@@ -888,28 +857,8 @@ for _tok in _sep_fixed.split():
 custom_mode = bool(custom_tickers)
 
 
-def save_personal(panels) -> bool:
-    """把个人清单写入 session_state，并编码进当前链接的 ?my=；返回是否成功写入链接。"""
-    st.session_state["my_watchlist"] = panels
-    try:
-        st.query_params[PERSONAL_QUERY_KEY] = encode_personal(panels)
-        return True
-    except Exception:
-        return False
-
-
-def reset_personal():
-    """清空个人清单，恢复服务端默认。"""
-    st.session_state["my_watchlist"] = None
-    try:
-        if PERSONAL_QUERY_KEY in st.query_params:
-            del st.query_params[PERSONAL_QUERY_KEY]
-    except Exception:
-        pass
-
-
 def apply_watchlist_change(action: str, tickers: list, panel_idx: int):
-    """把 tickers 加入/移出目标板块（只改自己的个人清单，不碰服务器文件），返回 (ok, msg)。"""
+    """把 tickers 加入/移出目标板块并写回 watchlist.json，返回 (ok, msg)。"""
     panels = [{**p, "tickers": list(p["tickers"])} for p in PANELS]
     target = panels[panel_idx]
     if action == "add":
@@ -934,11 +883,11 @@ def apply_watchlist_change(action: str, tickers: list, panel_idx: int):
         ]
         if still:
             msg += "；" + "；".join(still)
-    saved = save_personal(panels)
-    if saved:
-        msg += "；已存入你的个人清单（仅自己可见）"
-    else:
-        msg += "；已存入你的个人清单（仅本次会话有效，链接未能写入）"
+    ok, err = write_watchlist(panels)
+    if not ok:
+        return False, err
+    if WATCHLIST_SOURCE != "watchlist.json":
+        msg += "（原 watchlist.json 缺失或有误，已按当前清单重写）"
     return True, msg
 
 
@@ -962,7 +911,7 @@ with st.sidebar:
             )
             st.session_state["wl_flash"] = (_ok, _msg)
             st.rerun()
-        st.caption("⚠️ 只改「我的清单」：存在你当前浏览器的链接里，刷新 / 收藏仍在，不会影响其他人；别人看到的还是默认清单。")
+        st.caption("⚠️ 按钮改的是当前运行实例里的 watchlist.json，重启 / 重新部署后会回到 GitHub 版本；要永久生效请改 GitHub 上的 watchlist.json。")
     else:
         st.caption("在框里填好代码后，这里会出现「加入所选板块 / 从所选板块移除」按钮。")
 
@@ -971,17 +920,10 @@ with st.sidebar:
         (st.success if _ok else st.error)(_msg)
 
     _unique_cnt = len({t for p in PANELS for t in p["tickers"]})
-    if PERSONAL_MODE:
-        st.caption(f"🧑 当前清单：我的个人清单（{len(PANELS)} 个板块 · {_unique_cnt} 只标的）—— 只对你可见，刷新 / 收藏本页链接仍保留。")
-        if st.button("↩️ 恢复为默认清单", use_container_width=True, key="wl_reset_btn"):
-            reset_personal()
-            st.session_state["wl_flash"] = (True, "已恢复为默认清单（watchlist.json）。")
-            st.rerun()
-    else:
-        st.caption(f"当前清单：{WATCHLIST_SOURCE}（{len(PANELS)} 个板块 · {_unique_cnt} 只标的）")
+    st.caption(f"当前清单：{WATCHLIST_SOURCE}（{len(PANELS)} 个板块 · {_unique_cnt} 只标的）")
     if WATCHLIST_NOTE:
         st.warning(WATCHLIST_NOTE)
-    st.caption("想长期改默认清单（所有人可见）：改 GitHub 仓库里的 watchlist.json，不用动代码。")
+    st.caption("长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
 
 if custom_mode:
     active_panels = [
