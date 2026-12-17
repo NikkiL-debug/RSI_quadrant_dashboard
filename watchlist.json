@@ -52,14 +52,19 @@
     ]
   },
   {
-    "id": "web3_macro",
-    "title": "⑥ 加密 RWA、金属与 TechBio",
+    "id": "crypto_rwa",
+    "title": "⑥ 加密 RWA",
     "benchmark": "IBIT",
     "tickers": [
-      "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
-      "GLD", "NEM", "GOLD", "COPX", "FCX", "SCCO",
-      "XBI", "TEM", "RXRX", "ABSI",
-      "ARKG", "GNOM", "HEAL", "HTEC"
+      "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD"
+    ]
+  },
+  {
+    "id": "biotech",
+    "title": "⑦ 生物科技与 TechBio",
+    "benchmark": "XBI",
+    "tickers": [
+      "TEM", "RXRX", "ABSI", "ARKG", "GNOM", "HEAL", "HTEC"
     ]
   }
 ]

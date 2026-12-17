@@ -163,14 +163,19 @@ DEFAULT_PANELS = [
         ],
     },
     {
-        "id": "web3_macro",
-        "title": "⑥ 加密 RWA、金属与 TechBio",
+        "id": "crypto_rwa",
+        "title": "⑥ 加密 RWA",
         "benchmark": "IBIT",
         "tickers": [
             "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
-            "GLD", "NEM", "GOLD", "COPX", "FCX", "SCCO",
-            "XBI", "TEM", "RXRX", "ABSI",
-            "ARKG", "GNOM", "HEAL", "HTEC",
+        ],
+    },
+    {
+        "id": "biotech",
+        "title": "⑦ 生物科技与 TechBio",
+        "benchmark": "XBI",
+        "tickers": [
+            "TEM", "RXRX", "ABSI", "ARKG", "GNOM", "HEAL", "HTEC",
         ],
     },
 ]
@@ -255,6 +260,7 @@ BENCH_NOTES = {
     "BOTZ": "机器人",
     "XLU": "公用事业",
     "IBIT": "比特币",
+    "XBI": "生物科技",
     "SPY": "标普500",
     "QQQ": "纳指100",
     "XLK": "科技",
@@ -268,7 +274,8 @@ PANEL_SHORT = {
     "space": "③ 航天国防",
     "robotics": "④ 机器人",
     "energy": "⑤ 核电能源",
-    "web3_macro": "⑥ 加密/金属/TechBio",
+    "crypto_rwa": "⑥ 加密 RWA",
+    "biotech": "⑦ 生物科技",
 }
 
 
