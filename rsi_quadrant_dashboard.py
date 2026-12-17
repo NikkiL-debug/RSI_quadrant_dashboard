@@ -903,9 +903,8 @@ with st.sidebar:
             format_func=lambda i: f"{PANELS[i]['title']}（{len(PANELS[i]['tickers'])} 只）",
             key=f"wl_target_panel_{PANELS[_default_idx]['id']}",
         )
-        _c1, _c2 = st.columns(2)
-        _add_clicked = _c1.button("➕ 加入该板块", use_container_width=True, key="wl_add_btn")
-        _rem_clicked = _c2.button("➖ 从该板块移除", use_container_width=True, key="wl_remove_btn")
+        _add_clicked = st.button("➕ 加入所选板块", use_container_width=True, key="wl_add_btn")
+        _rem_clicked = st.button("➖ 从所选板块移除", use_container_width=True, key="wl_remove_btn")
         if _add_clicked or _rem_clicked:
             _ok, _msg = apply_watchlist_change(
                 "add" if _add_clicked else "remove", custom_tickers, target_idx
@@ -914,7 +913,7 @@ with st.sidebar:
             st.rerun()
         st.caption("⚠️ 按钮改的是当前运行实例里的 watchlist.json，重启 / 重新部署后会回到 GitHub 版本；要永久生效请改 GitHub 上的 watchlist.json。")
     else:
-        st.caption("在框里填好代码后，这里会出现「加入板块 / 从板块移除」按钮。")
+        st.caption("在框里填好代码后，这里会出现「加入所选板块 / 从所选板块移除」按钮。")
 
     if st.session_state.get("wl_flash"):
         _ok, _msg = st.session_state.pop("wl_flash")
