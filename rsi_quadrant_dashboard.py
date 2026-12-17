@@ -249,25 +249,40 @@ def write_watchlist(panels, path=None):
 
 # 常见基准 / 大盘 ETF 的中文说明（用在基准下拉栏里，方便认代码）
 BENCH_NOTES = {
-    "SMH": "半导体 ETF",
-    "IGV": "软件 ETF",
-    "ITA": "航空与国防 ETF",
-    "BOTZ": "机器人与人工智能 ETF",
-    "XLU": "公用事业 ETF",
-    "IBIT": "比特币现货 ETF",
-    "SPY": "标普 500 ETF",
-    "QQQ": "纳斯达克 100 ETF",
-    "XLK": "科技 ETF",
-    "SOXX": "半导体 ETF（同类）",
+    "SMH": "半导体",
+    "IGV": "软件",
+    "ITA": "航空国防",
+    "BOTZ": "机器人",
+    "XLU": "公用事业",
+    "IBIT": "比特币",
+    "SPY": "标普500",
+    "QQQ": "纳指100",
+    "XLK": "科技",
+    "SOXX": "半导体",
+}
+
+# 板块短名（下拉栏宽度有限，用短名保证整行能看全）
+PANEL_SHORT = {
+    "ai_hw": "① AI 硬件",
+    "ai_sw": "② 软件互联网",
+    "space": "③ 航天国防",
+    "robotics": "④ 机器人",
+    "energy": "⑤ 核电能源",
+    "web3_macro": "⑥ 加密/金属/TechBio",
 }
 
 
 def bench_label(code: str, panels: list) -> str:
-    """基准下拉栏的显示文字：代码 · 中文名（用在哪个板块）。"""
-    note = BENCH_NOTES.get(code)
-    owners = [p["title"] for p in panels if p.get("benchmark") == code]
-    tail = f"{'、'.join(owners)} 基准" if owners else "通用大盘基准"
-    return f"{code} · {note}（{tail}）" if note else f"{code}（{tail}）"
+    """基准下拉栏的显示文字：代码 · 中文名｜属于哪个板块（或大盘基准）。"""
+    note = BENCH_NOTES.get(code, "")
+    owners = [p for p in panels if p.get("benchmark") == code]
+    if owners:
+        short = "、".join(PANEL_SHORT.get(p.get("id"), str(p.get("title", ""))[:6]) for p in owners)
+        tail = f"{short} 基准"
+    else:
+        tail = "大盘基准"
+    head = f"{code} · {note}" if note else code
+    return f"{head}｜{tail}"
 
 
 PANELS, WATCHLIST_SOURCE, WATCHLIST_NOTE = load_watchlist()
@@ -827,6 +842,7 @@ with st.sidebar:
         options=bench_choices,
         index=0,
         format_func=lambda code: bench_label(code, PANELS),
+        help="「代码 · 中文名｜所属板块」：｜后面就是它对应的板块；大盘基准是不属于任何板块的通用参照。",
         key="custom_benchmark",
     )
 
