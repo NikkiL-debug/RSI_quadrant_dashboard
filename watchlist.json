@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ai_hw",
+    "title": "① AI 硬件与算力链",
+    "benchmark": "SMH",
+    "tickers": [
+      "NVDA", "AVGO", "MU", "ARM", "TSM", "INTC",
+      "WDC", "STX", "AMAT", "LRCX", "MRVL", "COHR",
+      "LITE", "FN", "AAOI", "CRDO", "ALAB", "SMCI",
+      "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB"
+    ]
+  },
+  {
+    "id": "ai_sw",
+    "title": "② 互联网与软件应用",
+    "benchmark": "IGV",
+    "tickers": [
+      "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA",
+      "ORCL", "PLTR", "NOW", "CRM", "SNOW", "MDB",
+      "DDOG", "CRWD", "NET", "VEEV", "PATH", "AI",
+      "CRWV", "QCOM", "AKAM", "DBX"
+    ]
+  },
+  {
+    "id": "space",
+    "title": "③ 商业航天与国防科技",
+    "benchmark": "ITA",
+    "tickers": [
+      "RKLB", "LUNR", "PL", "VELO", "PLTR", "AVAV",
+      "RCAT", "ASTS", "LHX", "IRDM", "ATI", "BWXT", "HWM"
+    ]
+  },
+  {
+    "id": "robotics",
+    "title": "④ 机器人与具身智能",
+    "benchmark": "BOTZ",
+    "tickers": [
+      "SYM", "SERV", "ISRG", "SYK", "MDT", "TER",
+      "GXO", "AME", "PH", "ROK", "MOG-A", "ON",
+      "ADI", "MBLY", "AMBA", "TEL", "APH", "KEYS"
+    ]
+  },
+  {
+    "id": "energy",
+    "title": "⑤ 核电与能源基建",
+    "benchmark": "XLU",
+    "tickers": [
+      "URA", "CCJ", "SMR", "OKLO", "BWXT", "VST",
+      "CEG", "NEE", "DUK", "ETN", "BE", "GWW", "CAT"
+    ]
+  },
+  {
+    "id": "web3_macro",
+    "title": "⑥ 加密 RWA、金属与 TechBio",
+    "benchmark": "IBIT",
+    "tickers": [
+      "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
+      "GLD", "NEM", "GOLD", "COPX", "FCX", "SCCO",
+      "XBI", "TEM", "RXRX", "ABSI"
+    ]
+  }
+]

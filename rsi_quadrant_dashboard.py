@@ -1,4 +1,6 @@
+import json
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,7 +15,7 @@ from plotly.subplots import make_subplots
 st.set_page_config(
     page_title="Nikki RSI 四象限动量与止损体检看板",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 st.markdown(
@@ -106,7 +108,8 @@ st.markdown(
 # =============================================================================
 # 2. 标的池定义（基于你的 HIERARCHY 重组）
 # =============================================================================
-PANELS = [
+# 内置默认清单（watchlist.json 缺失 / 解析失败时的兜底）
+DEFAULT_PANELS = [
     {
         "id": "ai_hw",
         "title": "① AI 硬件与算力链",
@@ -168,6 +171,61 @@ PANELS = [
         ],
     },
 ]
+
+# =============================================================================
+# 2b. 标的清单：优先读同目录 watchlist.json；缺失或写坏了自动退回上面的内置默认
+#     日常增删标的只改 watchlist.json，不用碰这份代码。
+# =============================================================================
+WATCHLIST_FILE = Path(__file__).with_name("watchlist.json")
+
+
+def clean_tickers(value) -> list:
+    """清洗 tickers：去空白、转大写、去重（保持原有顺序）。"""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value:
+        sym = str(item).strip().upper()
+        if sym and sym not in out:
+            out.append(sym)
+    return out
+
+
+def load_watchlist(path=None):
+    """读取 watchlist.json。返回 (panels, source, note)；任何异常都回退内置默认清单。"""
+    path = Path(path) if path is not None else WATCHLIST_FILE
+    if not path.exists():
+        return DEFAULT_PANELS, "内置默认", "未找到 watchlist.json，已使用内置默认清单"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        return DEFAULT_PANELS, "内置默认", f"watchlist.json 解析失败（{exc}），已回退内置默认清单"
+
+    if isinstance(raw, dict):  # 兼容 {"panels": [...]} 的写法
+        raw = raw.get("panels")
+    panels, seen_titles = [], set()
+    for idx, item in enumerate(raw if isinstance(raw, list) else []):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title", "")).strip()
+        tickers = clean_tickers(item.get("tickers"))
+        if not title or not tickers or title in seen_titles:
+            continue
+        seen_titles.add(title)
+        panels.append(
+            {
+                "id": str(item.get("id") or f"panel_{idx + 1}").strip(),
+                "title": title,
+                "benchmark": str(item.get("benchmark", "")).strip().upper(),
+                "tickers": tickers,
+            }
+        )
+    if not panels:
+        return DEFAULT_PANELS, "内置默认", "watchlist.json 里没有可用板块（每个板块需有 title 和非空 tickers），已回退内置默认清单"
+    return panels, "watchlist.json", ""
+
+
+PANELS, WATCHLIST_SOURCE, WATCHLIST_NOTE = load_watchlist()
 
 CACHE_TTL = 1800
 STALE_MAX_DAYS = 5
@@ -700,18 +758,74 @@ top_l, top_r = st.columns([4, 2])
 with top_l:
     st.markdown("## 📊 Wilder RSI 趋势与动量四象限看板")
     st.caption("横轴 RSI(5) 看短周期资金爆发，纵轴 RSI(14) 看布朗中期趋势；点击任意气泡即可在底部查看 25 日 K 线与止损体检。")
-with top_r:
-    panel_titles = [p["title"] for p in PANELS]
-    selected_titles = st.multiselect(
-        "选择展示板块",
-        options=panel_titles,
-        default=panel_titles[:2],
+
+# ---- 侧边栏：临时试算标的（仅本次会话有效，不写入 watchlist.json） ----
+with st.sidebar:
+    st.markdown("### 🧪 临时试算标的")
+    st.caption(
+        "粘贴任意 Yahoo 代码（逗号 / 空格 / 换行分隔），回车即单独出图。"
+        "只对本次会话有效，不改 watchlist.json；清空输入框即恢复下面的默认板块。"
     )
+    custom_raw = st.text_area(
+        "自定义标的",
+        value="",
+        height=130,
+        placeholder="例如：NVDA, AVGO, MU\n或每行一个",
+        key="custom_tickers_input",
+    )
+    bench_choices = []
+    for _b in [p["benchmark"] for p in PANELS] + ["SPY", "QQQ", "SMH"]:
+        if _b and _b not in bench_choices:
+            bench_choices.append(_b)
+    custom_bench = st.selectbox(
+        "基准标的（只用于板块标题上的 RSI 展示）",
+        options=bench_choices,
+        index=0,
+        key="custom_benchmark",
+    )
+
+custom_tickers = []
+_sep_fixed = custom_raw
+for _sep in ("，", ",", "、", ";", "；", "|", "\n", "\r", "\t"):
+    _sep_fixed = _sep_fixed.replace(_sep, " ")
+for _tok in _sep_fixed.split():
+    _sym = _tok.strip().upper()
+    if _sym and _sym not in custom_tickers:
+        custom_tickers.append(_sym)
+custom_mode = bool(custom_tickers)
+
+if custom_mode:
+    active_panels = [
+        {
+            "id": "custom",
+            "title": "🧪 自定义标的",
+            "benchmark": custom_bench,
+            "tickers": custom_tickers,
+        }
+    ]
+else:
+    panel_titles = [p["title"] for p in PANELS]
+    with st.sidebar:
+        st.caption(f"当前清单：{WATCHLIST_SOURCE}（{len(PANELS)} 个板块）")
+        if WATCHLIST_NOTE:
+            st.warning(WATCHLIST_NOTE)
+        st.caption("想长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
+
+with top_r:
+    if custom_mode:
+        st.caption(f"🧪 自定义模式 · {len(custom_tickers)} 只标的（清空左侧输入框恢复默认板块）")
+    else:
+        selected_titles = st.multiselect(
+            "选择展示板块",
+            options=panel_titles,
+            default=panel_titles[:2],
+        )
     if st.button("🔄 刷新实时行情", use_container_width=True):
         st.cache_data.clear()
         st.rerun()
 
-active_panels = [p for p in PANELS if p["title"] in selected_titles]
+if not custom_mode:
+    active_panels = [p for p in PANELS if p["title"] in selected_titles]
 if not active_panels:
     st.warning("请至少选择一个板块。")
     st.stop()
