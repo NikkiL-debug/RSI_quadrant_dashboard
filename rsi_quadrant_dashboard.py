@@ -169,8 +169,8 @@ DEFAULT_PANELS = [
         "benchmark": "XBI",
         "tickers": [
             "GOOGL", "SDGR", "RXRX", "ABSI", "TEM", "DHR",
-            "CERT", "TECH", "ILMN", "QGEN", "AZN", "NVS",
-            "ARKG", "GNOM", "HEAL", "HTEC",
+            "CERT", "ILMN", "QGEN", "AZN", "NVS", "ARKG",
+            "GNOM", "HEAL", "HTEC",
         ],
     },
     {
