@@ -147,25 +147,33 @@ DEFAULT_PANELS = [
         "title": "④ RSI（递归自我改进）",
         "benchmark": "QQQ",
         "tickers": [
-            "GOOGL", "MSFT", "AMZN", "META", "NVDA", "SNPS",
-            "CDNS",
+            "GOOGL", "MSFT", "AMZN", "META", "SNPS", "CDNS",
+            "ANT",
         ],
     },
     {
-        "id": "physical_ai",
-        "title": "⑤ 物理 AI（具身智能）",
+        "id": "humanoid_auto",
+        "title": "⑤ 人形机器人与自动驾驶",
+        "benchmark": "ARKQ",
+        "tickers": [
+            "TSLA", "SERV", "SYM", "DE", "MBLY", "LAZR",
+            "AMBA", "QCOM", "ON", "ADI", "TXN", "MOG-A",
+            "BB",
+        ],
+    },
+    {
+        "id": "industrial_auto",
+        "title": "⑥ 工业自动化与医疗机器人",
         "benchmark": "BOTZ",
         "tickers": [
-            "NVDA", "TSLA", "ISRG", "SYM", "TER", "SERV",
-            "SYK", "MDT", "GXO", "AME", "PH", "ROK",
-            "MOG-A", "ON", "ADI", "MBLY", "AMBA", "TEL",
-            "APH", "KEYS", "FANUY", "YASKY", "LAZR", "HON",
-            "DE", "ABBNY", "TXN", "QCOM", "CGNX", "BB",
+            "ISRG", "SYK", "MDT", "TER", "GXO", "AME",
+            "PH", "ROK", "HON", "ABBNY", "FANUY", "YASKY",
+            "CGNX", "KEYS", "APH", "TEL",
         ],
     },
     {
         "id": "ai4s",
-        "title": "⑥ AI4S（AI for Science）",
+        "title": "⑦ AI4S（AI for Science）",
         "benchmark": "XBI",
         "tickers": [
             "GOOGL", "SDGR", "RXRX", "ABSI", "TEM", "DHR",
@@ -175,7 +183,7 @@ DEFAULT_PANELS = [
     },
     {
         "id": "space",
-        "title": "⑦ 商业航天与国防科技",
+        "title": "⑧ 商业航天与国防科技",
         "benchmark": "ITA",
         "tickers": [
             "RKLB", "LUNR", "PL", "VELO", "PLTR", "AVAV",
@@ -185,7 +193,7 @@ DEFAULT_PANELS = [
     },
     {
         "id": "energy",
-        "title": "⑧ 核电与能源基建",
+        "title": "⑨ 核电与能源基建",
         "benchmark": "XLU",
         "tickers": [
             "URA", "CCJ", "SMR", "OKLO", "BWXT", "VST",
@@ -195,7 +203,7 @@ DEFAULT_PANELS = [
     },
     {
         "id": "crypto_rwa",
-        "title": "⑨ 加密 RWA",
+        "title": "⑩ 加密 RWA",
         "benchmark": "IBIT",
         "tickers": [
             "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY",
@@ -282,6 +290,7 @@ BENCH_NOTES = {
     "IGV": "软件",
     "CIBR": "网络安全",
     "QQQ": "纳指100",
+    "ARKQ": "自动驾驶&机器人",
     "ITA": "航空国防",
     "BOTZ": "机器人",
     "XLU": "公用事业",
@@ -298,11 +307,12 @@ PANEL_SHORT = {
     "digital_worker": "② 数字员工",
     "ai_security": "③ AI 安全",
     "rsi": "④ RSI",
-    "physical_ai": "⑤ 物理AI",
-    "ai4s": "⑥ AI4S",
-    "space": "⑦ 航天国防",
-    "energy": "⑧ 核电能源",
-    "crypto_rwa": "⑨ 加密 RWA",
+    "humanoid_auto": "⑤ 人形机器人",
+    "industrial_auto": "⑥ 工业自动化",
+    "ai4s": "⑦ AI4S",
+    "space": "⑧ 航天国防",
+    "energy": "⑨ 核电能源",
+    "crypto_rwa": "⑩ 加密 RWA",
 }
 
 

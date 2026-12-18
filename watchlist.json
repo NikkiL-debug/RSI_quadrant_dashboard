@@ -88,51 +88,57 @@
       "MSFT",
       "AMZN",
       "META",
-      "NVDA",
       "SNPS",
-      "CDNS"
+      "CDNS",
+      "ANT"
     ]
   },
   {
-    "id": "physical_ai",
-    "title": "⑤ 物理 AI（具身智能）",
-    "benchmark": "BOTZ",
+    "id": "humanoid_auto",
+    "title": "⑤ 人形机器人与自动驾驶",
+    "benchmark": "ARKQ",
     "tickers": [
-      "NVDA",
       "TSLA",
-      "ISRG",
-      "SYM",
-      "TER",
       "SERV",
-      "SYK",
-      "MDT",
-      "GXO",
-      "AME",
-      "PH",
-      "ROK",
-      "MOG-A",
+      "SYM",
+      "DE",
+      "MBLY",
+      "LAZR",
+      "AMBA",
+      "QCOM",
       "ON",
       "ADI",
-      "MBLY",
-      "AMBA",
-      "TEL",
-      "APH",
-      "KEYS",
-      "FANUY",
-      "YASKY",
-      "LAZR",
-      "HON",
-      "DE",
-      "ABBNY",
       "TXN",
-      "QCOM",
-      "CGNX",
+      "MOG-A",
       "BB"
     ]
   },
   {
+    "id": "industrial_auto",
+    "title": "⑥ 工业自动化与医疗机器人",
+    "benchmark": "BOTZ",
+    "tickers": [
+      "ISRG",
+      "SYK",
+      "MDT",
+      "TER",
+      "GXO",
+      "AME",
+      "PH",
+      "ROK",
+      "HON",
+      "ABBNY",
+      "FANUY",
+      "YASKY",
+      "CGNX",
+      "KEYS",
+      "APH",
+      "TEL"
+    ]
+  },
+  {
     "id": "ai4s",
-    "title": "⑥ AI4S（AI for Science）",
+    "title": "⑦ AI4S（AI for Science）",
     "benchmark": "XBI",
     "tickers": [
       "GOOGL",
@@ -154,7 +160,7 @@
   },
   {
     "id": "space",
-    "title": "⑦ 商业航天与国防科技",
+    "title": "⑧ 商业航天与国防科技",
     "benchmark": "ITA",
     "tickers": [
       "RKLB",
@@ -174,7 +180,7 @@
   },
   {
     "id": "energy",
-    "title": "⑧ 核电与能源基建",
+    "title": "⑨ 核电与能源基建",
     "benchmark": "XLU",
     "tickers": [
       "URA",
@@ -194,7 +200,7 @@
   },
   {
     "id": "crypto_rwa",
-    "title": "⑨ 加密 RWA",
+    "title": "⑩ 加密 RWA",
     "benchmark": "IBIT",
     "tickers": [
       "MSTR",
