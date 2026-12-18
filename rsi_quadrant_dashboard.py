@@ -115,11 +115,11 @@ DEFAULT_PANELS = [
         "title": "① AI 硬件与算力链",
         "benchmark": "SMH",
         "tickers": [
-            "NVDA", "AVGO", "MU", "ARM", "TSM", "INTC",
-            "WDC", "STX", "AMAT", "LRCX", "MRVL", "COHR",
-            "LITE", "FN", "AAOI", "CRDO", "ALAB", "SMCI",
-            "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB",
-            "ALGM", "EQIX", "DLR", "CRWV", "AAPL",
+            "NVDA", "AVGO", "MU", "INTC", "WDC", "STX",
+            "AMAT", "LRCX", "MRVL", "COHR", "LITE", "FN",
+            "AAOI", "CRDO", "ALAB", "SMCI", "DELL", "HPE",
+            "VRT", "ANET", "ETN", "HUBB", "ALGM", "EQIX",
+            "DLR", "CRWV", "AAPL",
         ],
     },
     {
@@ -167,8 +167,8 @@ DEFAULT_PANELS = [
         "benchmark": "BOTZ",
         "tickers": [
             "ISRG", "SYK", "MDT", "TER", "GXO", "AME",
-            "PH", "ROK", "HON", "ABBNY", "FANUY", "YASKY",
-            "CGNX", "KEYS", "APH", "TEL",
+            "PH", "ROK", "HON", "CGNX", "KEYS", "APH",
+            "TEL",
         ],
     },
     {
@@ -177,8 +177,8 @@ DEFAULT_PANELS = [
         "benchmark": "XBI",
         "tickers": [
             "GOOGL", "SDGR", "RXRX", "ABSI", "TEM", "DHR",
-            "CERT", "ILMN", "QGEN", "AZN", "NVS", "ARKG",
-            "GNOM", "HEAL", "HTEC",
+            "CERT", "ILMN", "QGEN", "ARKG", "GNOM", "HEAL",
+            "HTEC",
         ],
     },
     {
