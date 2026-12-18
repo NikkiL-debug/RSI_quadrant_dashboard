@@ -119,63 +119,88 @@ DEFAULT_PANELS = [
             "WDC", "STX", "AMAT", "LRCX", "MRVL", "COHR",
             "LITE", "FN", "AAOI", "CRDO", "ALAB", "SMCI",
             "DELL", "HPE", "VRT", "ANET", "ETN", "HUBB",
-            "ALGM", "EQIX", "DLR",
+            "ALGM", "EQIX", "DLR", "CRWV", "AAPL",
         ],
     },
     {
-        "id": "ai_sw",
-        "title": "② 互联网与软件应用",
+        "id": "digital_worker",
+        "title": "② 数字员工（AI Agents）",
         "benchmark": "IGV",
         "tickers": [
-            "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA",
-            "ORCL", "PLTR", "NOW", "CRM", "SNOW", "MDB",
-            "DDOG", "CRWD", "NET", "VEEV", "PATH", "AI",
-            "CRWV", "QCOM", "AKAM", "DBX",
+            "CRM", "NOW", "MSFT", "PLTR", "PATH", "ADBE",
+            "ZM", "NICE", "VRNT", "FIVN", "WDAY", "DUOL",
+            "SNOW", "DDOG", "ORCL", "MDB", "VEEV", "AI",
+        ],
+    },
+    {
+        "id": "ai_security",
+        "title": "③ AI 安全",
+        "benchmark": "CIBR",
+        "tickers": [
+            "PANW", "CRWD", "FTNT", "ZS", "NET", "OKTA",
+            "SAIL", "CHKP", "CSCO", "S", "RBRK", "TENB",
+            "QLYS",
+        ],
+    },
+    {
+        "id": "rsi",
+        "title": "④ RSI（递归自我改进）",
+        "benchmark": "QQQ",
+        "tickers": [
+            "GOOGL", "MSFT", "AMZN", "META", "NVDA", "SNPS",
+            "CDNS",
+        ],
+    },
+    {
+        "id": "physical_ai",
+        "title": "⑤ 物理 AI（具身智能）",
+        "benchmark": "BOTZ",
+        "tickers": [
+            "NVDA", "TSLA", "ISRG", "SYM", "TER", "SERV",
+            "SYK", "MDT", "GXO", "AME", "PH", "ROK",
+            "MOG-A", "ON", "ADI", "MBLY", "AMBA", "TEL",
+            "APH", "KEYS", "FANUY", "YASKY", "HSYJY", "LAZR",
+            "HON", "DE", "ABBNY", "TXN", "QCOM", "CGNX",
+            "BB",
+        ],
+    },
+    {
+        "id": "ai4s",
+        "title": "⑥ AI4S（AI for Science）",
+        "benchmark": "XBI",
+        "tickers": [
+            "GOOGL", "SDGR", "RXRX", "ABSI", "TEM", "DHR",
+            "CERT", "TECH", "ILMN", "QGEN", "AZN", "NVS",
+            "ARKG", "GNOM", "HEAL", "HTEC",
         ],
     },
     {
         "id": "space",
-        "title": "③ 商业航天与国防科技",
+        "title": "⑦ 商业航天与国防科技",
         "benchmark": "ITA",
         "tickers": [
             "RKLB", "LUNR", "PL", "VELO", "PLTR", "AVAV",
-            "RCAT", "ASTS", "LHX", "IRDM", "ATI", "BWXT", "HWM",
-        ],
-    },
-    {
-        "id": "robotics",
-        "title": "④ 机器人与具身智能",
-        "benchmark": "BOTZ",
-        "tickers": [
-            "SYM", "SERV", "ISRG", "SYK", "MDT", "TER",
-            "GXO", "AME", "PH", "ROK", "MOG-A", "ON",
-            "ADI", "MBLY", "AMBA", "TEL", "APH", "KEYS",
-            "FANUY", "YASKY", "HSYJY", "LAZR",
+            "RCAT", "ASTS", "LHX", "IRDM", "ATI", "BWXT",
+            "HWM",
         ],
     },
     {
         "id": "energy",
-        "title": "⑤ 核电与能源基建",
+        "title": "⑧ 核电与能源基建",
         "benchmark": "XLU",
         "tickers": [
             "URA", "CCJ", "SMR", "OKLO", "BWXT", "VST",
-            "CEG", "NEE", "DUK", "ETN", "BE", "GWW", "CAT",
+            "CEG", "NEE", "DUK", "ETN", "BE", "GWW",
+            "CAT",
         ],
     },
     {
         "id": "crypto_rwa",
-        "title": "⑥ 加密 RWA",
+        "title": "⑨ 加密 RWA",
         "benchmark": "IBIT",
         "tickers": [
-            "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY", "HOOD",
-        ],
-    },
-    {
-        "id": "biotech",
-        "title": "⑦ 生物科技与 TechBio",
-        "benchmark": "XBI",
-        "tickers": [
-            "TEM", "RXRX", "ABSI", "ARKG", "GNOM", "HEAL", "HTEC",
+            "MSTR", "WGMI", "BMNR", "FIGR", "CRCL", "GLXY",
+            "HOOD",
         ],
     },
 ]
@@ -256,13 +281,14 @@ def write_watchlist(panels, path=None):
 BENCH_NOTES = {
     "SMH": "半导体",
     "IGV": "软件",
+    "CIBR": "网络安全",
+    "QQQ": "纳指100",
     "ITA": "航空国防",
     "BOTZ": "机器人",
     "XLU": "公用事业",
     "IBIT": "比特币",
     "XBI": "生物科技",
     "SPY": "标普500",
-    "QQQ": "纳指100",
     "XLK": "科技",
     "SOXX": "半导体",
 }
@@ -270,12 +296,14 @@ BENCH_NOTES = {
 # 板块短名（下拉栏宽度有限，用短名保证整行能看全）
 PANEL_SHORT = {
     "ai_hw": "① AI 硬件",
-    "ai_sw": "② 软件互联网",
-    "space": "③ 航天国防",
-    "robotics": "④ 机器人",
-    "energy": "⑤ 核电能源",
-    "crypto_rwa": "⑥ 加密 RWA",
-    "biotech": "⑦ 生物科技",
+    "digital_worker": "② 数字员工",
+    "ai_security": "③ AI 安全",
+    "rsi": "④ RSI",
+    "physical_ai": "⑤ 物理AI",
+    "ai4s": "⑥ AI4S",
+    "space": "⑦ 航天国防",
+    "energy": "⑧ 核电能源",
+    "crypto_rwa": "⑨ 加密 RWA",
 }
 
 
