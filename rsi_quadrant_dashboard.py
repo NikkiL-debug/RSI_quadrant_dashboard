@@ -1,4 +1,6 @@
+import base64
 import json
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -289,6 +291,87 @@ def write_watchlist(panels, path=None):
     except Exception as exc:
         return False, f"写入 watchlist.json 失败：{exc}（云端容器若为只读，请直接改 GitHub 上的 watchlist.json）"
     return True, ""
+
+
+# =============================================================================
+# 2c. 「左上→右上」确认跟踪：观察池（存在链接 ?obs= 参数里，刷新/重新部署都保留）
+# =============================================================================
+OBS_QUERY_KEY = "obs"
+OBS_MAX_ITEMS = 30
+
+
+def encode_obs_pool(pool: list) -> str:
+    raw = json.dumps(pool, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(zlib.compress(raw, 9)).decode("ascii")
+
+
+def decode_obs_pool(token) -> list:
+    """解码并清洗观察池链接参数；损坏/非法的内容一律当作空池，不影响看板。"""
+    if not token:
+        return []
+    if isinstance(token, (list, tuple)):
+        token = token[0] if token else ""
+    try:
+        blob = base64.urlsafe_b64decode(str(token).encode("ascii"))
+        decomp = zlib.decompressobj()
+        raw = decomp.decompress(blob, 65536)
+        if decomp.unconsumed_tail:
+            return []
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return []
+    if not isinstance(data, list):
+        return []
+
+    out, seen = [], set()
+    for item in data[:OBS_MAX_ITEMS]:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get("t", "")).strip().upper()
+        if not ticker or len(ticker) > 12 or ticker in seen:
+            continue
+        seen.add(ticker)
+        try:
+            base_r5 = round(float(item.get("base_r5", 0)), 1)
+            base_r14 = round(float(item.get("base_r14", 0)), 1)
+        except Exception:
+            base_r5, base_r14 = 0.0, 0.0
+        status = "confirmed" if item.get("status") == "confirmed" else "watching"
+        entry = {
+            "t": ticker,
+            "ptitle": str(item.get("ptitle", ""))[:40],
+            "added": str(item.get("added", ""))[:10],
+            "base_r5": base_r5,
+            "base_r14": base_r14,
+            "status": status,
+        }
+        if status == "confirmed":
+            try:
+                entry["conf_r5"] = round(float(item.get("conf_r5", base_r5)), 1)
+                entry["conf_r14"] = round(float(item.get("conf_r14", base_r14)), 1)
+            except Exception:
+                entry["conf_r5"], entry["conf_r14"] = base_r5, base_r14
+            entry["conf_date"] = str(item.get("conf_date", ""))[:10]
+        out.append(entry)
+    return out
+
+
+def load_obs_pool() -> list:
+    try:
+        return decode_obs_pool(st.query_params.get(OBS_QUERY_KEY, ""))
+    except Exception:
+        return []
+
+
+def save_obs_pool(pool: list) -> None:
+    """写回链接参数（空池则去掉 ?obs=）。"""
+    try:
+        if pool:
+            st.query_params[OBS_QUERY_KEY] = encode_obs_pool(pool)
+        elif OBS_QUERY_KEY in st.query_params:
+            del st.query_params[OBS_QUERY_KEY]
+    except Exception:
+        pass
 
 
 # 常见基准 / 大盘 ETF 的中文说明（用在基准下拉栏里，方便认代码）
@@ -990,6 +1073,8 @@ with st.sidebar:
         st.warning(WATCHLIST_NOTE)
     st.caption("长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
 
+obs_pool = load_obs_pool()
+
 if custom_mode:
     active_panels = [
         {
@@ -1025,6 +1110,8 @@ all_needed = set()
 for p in active_panels:
     all_needed.update(p["tickers"])
     all_needed.add(p["benchmark"])
+for _it in obs_pool:
+    all_needed.add(_it["t"])
 
 ohlcv_map = fetch_ohlcv_data(tuple(sorted(all_needed)))
 if not ohlcv_map:
@@ -1040,6 +1127,175 @@ if "selected_ticker" not in st.session_state or st.session_state["selected_ticke
     st.session_state["selected_ticker"] = "NVDA" if "NVDA" in snap.index else snap.index[0]
 if "last_chart_sel" not in st.session_state:
     st.session_state["last_chart_sel"] = {}
+
+# ---- 观察池：自动检测「左上→右上」确认 + 管理界面 ----
+_today_str = datetime.now().strftime("%Y-%m-%d")
+_obs_changed = False
+for _it in obs_pool:
+    _t = _it["t"]
+    if _t in snap.index:
+        _row = snap.loc[_t]
+        _r5_now, _r14_now = float(_row["RSI5"]), float(_row["RSI14"])
+        if _it["status"] != "confirmed" and _r5_now >= 50 and _r14_now >= 40:
+            _it["status"] = "confirmed"
+            _it["conf_date"] = _today_str
+            _it["conf_r5"] = round(_r5_now, 1)
+            _it["conf_r14"] = round(_r14_now, 1)
+            _obs_changed = True
+if _obs_changed:
+    save_obs_pool(obs_pool)  # 确认状态写回链接参数，刷新后仍保留
+
+_box_candidates = {}
+for _p in active_panels:
+    for _t in _p["tickers"]:
+        if _t in snap.index and _t not in _box_candidates:
+            _row = snap.loc[_t]
+            _c_r5, _c_r14 = float(_row["RSI5"]), float(_row["RSI14"])
+            if 40 <= _c_r5 <= 50 and 40 <= _c_r14 <= 60:
+                _box_candidates[_t] = (_p["title"], round(_c_r5, 1), round(_c_r14, 1))
+
+with st.container(border=True):
+    st.markdown("#### 🎯 左上→右上 确认跟踪（观察池）")
+    st.caption(
+        "把当前回踩观察区（金框）里的候选加入观察池。每天点「🔄 刷新实时行情」后自动检查："
+        "一旦 RSI5 重回 50 上方且 RSI14 仍 ≥ 40（由左上进入右上），这里亮出 ✅ 确认；"
+        "同时它从板块页脚的金框名单里消失，对应板块「右侧多头/企稳」计数 +1。"
+        "观察池保存在当前链接的 `?obs=` 参数里——收藏带参数的链接即可长期跟踪；换链接/清参数会丢失。"
+    )
+    if st.session_state.get("obs_flash"):
+        _fkind, _fmsg = st.session_state.pop("obs_flash")
+        (st.success if _fkind == "ok" else st.info)(_fmsg)
+
+    _c1, _c2 = st.columns([5, 2])
+    with _c1:
+        _cand_opts = list(_box_candidates.keys())
+        _pick_obs = st.multiselect(
+            "从当前回踩观察区加入观察池",
+            options=_cand_opts,
+            format_func=lambda t: (
+                f"{t} · {_box_candidates[t][0]}"
+                f"（RSI5 {_box_candidates[t][1]} / RSI14 {_box_candidates[t][2]}）"
+            ),
+            key="obs_add_pick",
+            placeholder=("当前显示板块的金框内暂无候选" if not _cand_opts else "选择候选（可多选）"),
+            disabled=not _cand_opts,
+        )
+    with _c2:
+        st.write("")
+        _add_obs = st.button(
+            "➕ 加入观察池", use_container_width=True, key="obs_add_btn", disabled=not _cand_opts
+        )
+    if _add_obs:
+        _obs_map_now = {it["t"]: it for it in obs_pool}
+        _added_now = []
+        for _t in _pick_obs:
+            if _t in _obs_map_now:
+                continue
+            _pt, _r5_b, _r14_b = _box_candidates[_t]
+            obs_pool.append(
+                {
+                    "t": _t,
+                    "ptitle": _pt,
+                    "added": _today_str,
+                    "base_r5": _r5_b,
+                    "base_r14": _r14_b,
+                    "status": "watching",
+                }
+            )
+            _added_now.append(_t)
+        if _added_now:
+            save_obs_pool(obs_pool)
+            st.session_state["obs_flash"] = (
+                "ok",
+                f"已加入观察池：{'、'.join(_added_now)}（等 RSI5 重回 50 上方且 RSI14≥40 自动确认）",
+            )
+        else:
+            st.session_state["obs_flash"] = ("info", "所选标的已在观察池中，无需重复加入。")
+        st.rerun()
+
+    if not obs_pool:
+        st.info("观察池为空：先从上面金框候选里选几只加入，之后每天刷新一次即可。")
+    else:
+        for _it in obs_pool:
+            _t = _it["t"]
+            _pt = _it.get("ptitle", "")
+            _added = _it.get("added", "")
+            _base_txt = f"加入于 {_added}：RSI5 {_it.get('base_r5', 0):.1f} / RSI14 {_it.get('base_r14', 0):.1f}"
+            if _t in snap.index:
+                _r = snap.loc[_t]
+                _r5_cur, _r14_cur = float(_r["RSI5"]), float(_r["RSI14"])
+            else:
+                _r5_cur = _r14_cur = None
+
+            if _it["status"] == "confirmed":
+                _conf_date = _it.get("conf_date", "")
+                _conf_txt = (
+                    f"确认日 {_conf_date}：RSI5 {_it.get('conf_r5', 0):.1f} / RSI14 {_it.get('conf_r14', 0):.1f}"
+                )
+                if _r5_cur is None:
+                    st.info(f"✅ **{_t}**（{_pt}）已确认左上→右上（{_conf_txt}）；当前暂未加载行情")
+                elif _r5_cur >= 50 and _r14_cur >= 40:
+                    st.success(
+                        f"✅ **{_t}**（{_pt}）左上→右上确认：现 RSI5 {_r5_cur:.1f}≥50、RSI14 {_r14_cur:.1f}≥40；"
+                        f"{_conf_txt}；{_base_txt}（已由金框进入右上，板块右侧多头/企稳 +1）"
+                    )
+                else:
+                    _why = (
+                        "RSI14 已跌破 40，确认失效，按止损纪律处理"
+                        if _r14_cur < 40
+                        else "RSI5 跌回 50 下方，回到回踩观察区，继续观察"
+                    )
+                    st.warning(
+                        f"⚠️ **{_t}** 曾于 {_conf_date} 确认（RSI5 {_it.get('conf_r5', 0):.1f} / RSI14 {_it.get('conf_r14', 0):.1f}），"
+                        f"但当前 RSI5 {_r5_cur:.1f} / RSI14 {_r14_cur:.1f}：{_why}"
+                    )
+            else:
+                if _r5_cur is None:
+                    st.info(f"⏳ **{_t}**（{_pt}）观察中：当前暂未加载行情；{_base_txt}")
+                elif _r5_cur >= 50 and _r14_cur >= 40:
+                    st.success(
+                        f"✅ **{_t}**（{_pt}）刚好满足左上→右上：RSI5 {_r5_cur:.1f}、RSI14 {_r14_cur:.1f}；{_base_txt}"
+                    )
+                elif _r5_cur >= 50 and _r14_cur < 40:
+                    st.warning(
+                        f"⏳ **{_t}**（{_pt}）观察中：RSI5 {_r5_cur:.1f} 虽≥50，但 RSI14 {_r14_cur:.1f}<40"
+                        f"（右下弱势反抽，不算确认）；{_base_txt}"
+                    )
+                elif _r14_cur < 40:
+                    st.warning(
+                        f"⏳ **{_t}**（{_pt}）观察中：当前 RSI5 {_r5_cur:.1f} / RSI14 {_r14_cur:.1f}，"
+                        f"已落入左下空头区，暂不确认；{_base_txt}"
+                    )
+                else:
+                    st.info(
+                        f"⏳ **{_t}**（{_pt}）观察中：RSI5 {_r5_cur:.1f} / RSI14 {_r14_cur:.1f}"
+                        f"（等 RSI5 重回 50 上方且 RSI14≥40 自动确认）；{_base_txt}"
+                    )
+
+        _rem_opts = [it["t"] for it in obs_pool]
+        _rm1, _rm2, _rm3 = st.columns([5, 2, 2])
+        with _rm1:
+            _rem_pick = st.multiselect("移出观察池（可多选）", options=_rem_opts, key="obs_rem_pick")
+        with _rm2:
+            st.write("")
+            _rem_clicked = st.button(
+                "🗑 移出选中", use_container_width=True, key="obs_rem_btn", disabled=not _rem_pick
+            )
+        with _rm3:
+            st.write("")
+            _clear_clicked = st.button("清空观察池", use_container_width=True, key="obs_clear_btn")
+        if _rem_clicked:
+            _removed = set(_rem_pick)
+            obs_pool[:] = [it for it in obs_pool if it["t"] not in _removed]
+            save_obs_pool(obs_pool)
+            st.session_state["obs_flash"] = ("info", f"已移出：{'、'.join(_rem_pick)}")
+            st.rerun()
+        if _clear_clicked:
+            save_obs_pool([])
+            st.session_state["obs_flash"] = ("info", "已清空观察池。")
+            st.rerun()
+
+_obs_tickers = {it["t"] for it in obs_pool}
 
 for row_idx in range(0, len(active_panels), 2):
     cols = st.columns(2, gap="medium")
@@ -1096,7 +1352,9 @@ for row_idx in range(0, len(active_panels), 2):
                 (_watch_df["RSI5"] >= 40) & (_watch_df["RSI5"] <= 50)
                 & (_watch_df["RSI14"] >= 40) & (_watch_df["RSI14"] <= 60)
             ]
-            _watch_names = "、".join(_watch_df.index.tolist())
+            _watch_names = "、".join(
+                f"{t}★" if t in _obs_tickers else t for t in _watch_df.index.tolist()
+            )
             _watch_text = (
                 f"<b>{len(_watch_df)} 只</b>（{_watch_names}）" if len(_watch_df) else "<b>0 只</b>"
             )
@@ -1106,7 +1364,7 @@ for row_idx in range(0, len(active_panels), 2):
                 <div class="panel-footer">
                     <span>右侧多头/企稳: <b>{right_cnt}/{total_cnt} 只</b></span>
                     <span>点击任意气泡查看下方 25 日K线与止损体检</span>
-                    <span class="watch-zone">★ 回踩观察区（RSI5 40–50 · RSI14 40–60）: {_watch_text} —— 只是观察池，等 RSI5 重回 50 上方（进入右上）再确认</span>
+                    <span class="watch-zone">★ 回踩观察区（RSI5 40–50 · RSI14 40–60）: {_watch_text} —— 只是观察池，等 RSI5 重回 50 上方（进入右上）再确认（★=已在观察池）</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
