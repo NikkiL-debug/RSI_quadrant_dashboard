@@ -128,8 +128,8 @@ DEFAULT_PANELS = [
         "benchmark": "IGV",
         "tickers": [
             "CRM", "NOW", "MSFT", "PLTR", "PATH", "ADBE",
-            "ZM", "NICE", "VRNT", "FIVN", "WDAY", "DUOL",
-            "SNOW", "DDOG", "ORCL", "MDB", "VEEV", "AI",
+            "ZM", "NICE", "FIVN", "WDAY", "DUOL", "SNOW",
+            "DDOG", "ORCL", "MDB", "VEEV", "AI",
         ],
     },
     {
@@ -159,9 +159,8 @@ DEFAULT_PANELS = [
             "NVDA", "TSLA", "ISRG", "SYM", "TER", "SERV",
             "SYK", "MDT", "GXO", "AME", "PH", "ROK",
             "MOG-A", "ON", "ADI", "MBLY", "AMBA", "TEL",
-            "APH", "KEYS", "FANUY", "YASKY", "HSYJY", "LAZR",
-            "HON", "DE", "ABBNY", "TXN", "QCOM", "CGNX",
-            "BB",
+            "APH", "KEYS", "FANUY", "YASKY", "LAZR", "HON",
+            "DE", "ABBNY", "TXN", "QCOM", "CGNX", "BB",
         ],
     },
     {
