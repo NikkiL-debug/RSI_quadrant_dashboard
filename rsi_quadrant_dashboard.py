@@ -53,8 +53,10 @@ st.markdown(
     }
     .panel-footer {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
+        row-gap: 3px;
         padding: 6px 16px 12px 16px;
         background: #FFFFFF;
         border: 1px solid #E7E4DC;
@@ -63,6 +65,11 @@ st.markdown(
         margin-bottom: 18px;
         font-size: 0.82rem;
         color: #6B7280;
+    }
+    .watch-zone {
+        flex-basis: 100%;
+        color: #B45309;
+        font-size: 0.79rem;
     }
     .checkup-card {
         background: #FFFFFF;
@@ -558,6 +565,20 @@ def build_quadrant_figure(panel: dict, snap: pd.DataFrame, selected_ticker: str)
     fig.add_shape(
         type="rect", x0=0, x1=100, y0=40, y1=50,
         fillcolor="rgba(78, 139, 103, 0.08)", line_width=0, layer="below",
+    )
+
+    # 1b. 黄金回踩观察区：RSI5 40–50 × RSI14 40–60（每个板块图统一框出）
+    fig.add_shape(
+        type="rect", x0=40, x1=50, y0=40, y1=60,
+        fillcolor="rgba(245, 158, 11, 0.10)",
+        line=dict(color="#D97706", width=1.8, dash="dot"),
+        layer="below",
+    )
+    fig.add_annotation(
+        x=45, y=61.8, text="★ 回踩观察区：RSI5 40–50 / RSI14 40–60",
+        showarrow=False, xanchor="center", yanchor="bottom",
+        font=dict(size=9.5, color="#B45309", family="sans-serif"),
+        bgcolor="rgba(255, 251, 235, 0.92)", bordercolor="#D97706", borderwidth=1, borderpad=2,
     )
 
     fig.add_vline(x=50, line_dash="dash", line_color="#9CA3AF", line_width=1.2)
@@ -1070,11 +1091,22 @@ for row_idx in range(0, len(active_panels), 2):
                 st.session_state["selected_ticker"] = clicked
                 st.rerun()
 
+            _watch_df = snap.reindex([t for t in panel["tickers"] if t in snap.index])
+            _watch_df = _watch_df[
+                (_watch_df["RSI5"] >= 40) & (_watch_df["RSI5"] <= 50)
+                & (_watch_df["RSI14"] >= 40) & (_watch_df["RSI14"] <= 60)
+            ]
+            _watch_names = "、".join(_watch_df.index.tolist())
+            _watch_text = (
+                f"<b>{len(_watch_df)} 只</b>（{_watch_names}）" if len(_watch_df) else "<b>0 只</b>"
+            )
+
             st.markdown(
                 f"""
                 <div class="panel-footer">
                     <span>右侧多头/企稳: <b>{right_cnt}/{total_cnt} 只</b></span>
                     <span>点击任意气泡查看下方 25 日K线与止损体检</span>
+                    <span class="watch-zone">★ 回踩观察区（RSI5 40–50 · RSI14 40–60）: {_watch_text} —— 只是观察池，等 RSI5 重回 50 上方（进入右上）再确认</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
