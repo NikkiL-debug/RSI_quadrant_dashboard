@@ -1128,6 +1128,83 @@ if "selected_ticker" not in st.session_state or st.session_state["selected_ticke
 if "last_chart_sel" not in st.session_state:
     st.session_state["last_chart_sel"] = {}
 
+_obs_tickers = {it["t"] for it in obs_pool}
+
+for row_idx in range(0, len(active_panels), 2):
+    cols = st.columns(2, gap="medium")
+    for col_idx in range(2):
+        idx = row_idx + col_idx
+        if idx >= len(active_panels):
+            break
+        panel = active_panels[idx]
+        bench = panel["benchmark"]
+        with cols[col_idx]:
+            if bench in snap.index:
+                br = snap.loc[bench]
+                etf_text = f"{bench} RSI(5)={br['RSI5']:.1f} · RSI(14)={br['RSI14']:.1f}"
+            else:
+                etf_text = f"{bench} 暂无数据"
+
+            st.markdown(
+                f"""
+                <div class="panel-header">
+                    <span class="panel-title">{panel['title']}</span>
+                    <span class="panel-etf">{etf_text}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            fig, right_cnt, total_cnt = build_quadrant_figure(
+                panel, snap, st.session_state["selected_ticker"]
+            )
+            chart_key = f"quad_{panel['id']}"
+            event = st.plotly_chart(
+                fig,
+                use_container_width=True,
+                on_select="rerun",
+                selection_mode="points",
+                key=chart_key,
+                config={"displayModeBar": False},
+            )
+
+            pts = event.selection.points if (event and hasattr(event, "selection")) else []
+            clicked = None
+            if pts and "customdata" in pts[0]:
+                cd = pts[0]["customdata"]
+                clicked = cd[0] if isinstance(cd, (list, tuple)) else cd
+
+            prev_clicked = st.session_state["last_chart_sel"].get(chart_key)
+            if clicked and clicked != prev_clicked and clicked in snap.index:
+                st.session_state["last_chart_sel"][chart_key] = clicked
+                st.session_state["selected_ticker"] = clicked
+                st.rerun()
+
+            _watch_df = snap.reindex([t for t in panel["tickers"] if t in snap.index])
+            _watch_df = _watch_df[
+                (_watch_df["RSI5"] >= 40) & (_watch_df["RSI5"] <= 50)
+                & (_watch_df["RSI14"] >= 40) & (_watch_df["RSI14"] <= 60)
+            ]
+            _watch_names = "、".join(
+                f"{t}★" if t in _obs_tickers else t for t in _watch_df.index.tolist()
+            )
+            _watch_text = (
+                f"<b>{len(_watch_df)} 只</b>（{_watch_names}）" if len(_watch_df) else "<b>0 只</b>"
+            )
+
+            st.markdown(
+                f"""
+                <div class="panel-footer">
+                    <span>右侧多头/企稳: <b>{right_cnt}/{total_cnt} 只</b></span>
+                    <span>点击任意气泡查看下方 25 日K线与止损体检</span>
+                    <span class="watch-zone">★ 回踩观察区（RSI5 40–50 · RSI14 40–60）: {_watch_text} —— 只是观察池，等 RSI5 重回 50 上方（进入右上）再确认（★=已在观察池）</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+render_stop_loss_checkup(st.session_state["selected_ticker"], ohlcv_map, snap)
+
 # ---- 观察池：自动检测「左上→右上」确认 + 管理界面 ----
 _today_str = datetime.now().strftime("%Y-%m-%d")
 _obs_changed = False
@@ -1294,82 +1371,5 @@ with st.container(border=True):
             save_obs_pool([])
             st.session_state["obs_flash"] = ("info", "已清空观察池。")
             st.rerun()
-
-_obs_tickers = {it["t"] for it in obs_pool}
-
-for row_idx in range(0, len(active_panels), 2):
-    cols = st.columns(2, gap="medium")
-    for col_idx in range(2):
-        idx = row_idx + col_idx
-        if idx >= len(active_panels):
-            break
-        panel = active_panels[idx]
-        bench = panel["benchmark"]
-        with cols[col_idx]:
-            if bench in snap.index:
-                br = snap.loc[bench]
-                etf_text = f"{bench} RSI(5)={br['RSI5']:.1f} · RSI(14)={br['RSI14']:.1f}"
-            else:
-                etf_text = f"{bench} 暂无数据"
-
-            st.markdown(
-                f"""
-                <div class="panel-header">
-                    <span class="panel-title">{panel['title']}</span>
-                    <span class="panel-etf">{etf_text}</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-            fig, right_cnt, total_cnt = build_quadrant_figure(
-                panel, snap, st.session_state["selected_ticker"]
-            )
-            chart_key = f"quad_{panel['id']}"
-            event = st.plotly_chart(
-                fig,
-                use_container_width=True,
-                on_select="rerun",
-                selection_mode="points",
-                key=chart_key,
-                config={"displayModeBar": False},
-            )
-
-            pts = event.selection.points if (event and hasattr(event, "selection")) else []
-            clicked = None
-            if pts and "customdata" in pts[0]:
-                cd = pts[0]["customdata"]
-                clicked = cd[0] if isinstance(cd, (list, tuple)) else cd
-
-            prev_clicked = st.session_state["last_chart_sel"].get(chart_key)
-            if clicked and clicked != prev_clicked and clicked in snap.index:
-                st.session_state["last_chart_sel"][chart_key] = clicked
-                st.session_state["selected_ticker"] = clicked
-                st.rerun()
-
-            _watch_df = snap.reindex([t for t in panel["tickers"] if t in snap.index])
-            _watch_df = _watch_df[
-                (_watch_df["RSI5"] >= 40) & (_watch_df["RSI5"] <= 50)
-                & (_watch_df["RSI14"] >= 40) & (_watch_df["RSI14"] <= 60)
-            ]
-            _watch_names = "、".join(
-                f"{t}★" if t in _obs_tickers else t for t in _watch_df.index.tolist()
-            )
-            _watch_text = (
-                f"<b>{len(_watch_df)} 只</b>（{_watch_names}）" if len(_watch_df) else "<b>0 只</b>"
-            )
-
-            st.markdown(
-                f"""
-                <div class="panel-footer">
-                    <span>右侧多头/企稳: <b>{right_cnt}/{total_cnt} 只</b></span>
-                    <span>点击任意气泡查看下方 25 日K线与止损体检</span>
-                    <span class="watch-zone">★ 回踩观察区（RSI5 40–50 · RSI14 40–60）: {_watch_text} —— 只是观察池，等 RSI5 重回 50 上方（进入右上）再确认（★=已在观察池）</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-render_stop_loss_checkup(st.session_state["selected_ticker"], ohlcv_map, snap)
 
 st.caption(f"数据来源: Yahoo Finance (Wilder 平滑法) | 更新时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
