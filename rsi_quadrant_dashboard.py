@@ -187,7 +187,7 @@ DEFAULT_PANELS = [
         "tickers": [
             "GOOGL", "SDGR", "RXRX", "ABSI", "TEM", "DHR",
             "CERT", "ILMN", "QGEN", "ARKG", "GNOM", "HEAL",
-            "HTEC",
+            "HTEC", "NTRA",
         ],
     },
     {
@@ -207,7 +207,7 @@ DEFAULT_PANELS = [
         "tickers": [
             "URA", "CCJ", "SMR", "OKLO", "BWXT", "VST",
             "CEG", "NEE", "DUK", "ETN", "BE", "GWW",
-            "CAT",
+            "CAT", "XE", "FLNC",
         ],
     },
     {

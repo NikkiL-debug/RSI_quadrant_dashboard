@@ -150,7 +150,7 @@
       "ARKG",
       "GNOM",
       "HEAL",
-      "HTEC"
+      "HTEC",
       "NTRA"
     ]
   },
@@ -172,7 +172,6 @@
       "ATI",
       "BWXT",
       "HWM"
-      "UMAC"
     ]
   },
   {
@@ -192,8 +191,8 @@
       "ETN",
       "BE",
       "GWW",
-      "CAT"
-      "XE"
+      "CAT",
+      "XE",
       "FLNC"
     ]
   },
