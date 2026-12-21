@@ -1,5 +1,6 @@
 import base64
 import json
+import time
 import zlib
 from datetime import datetime
 from pathlib import Path
@@ -298,31 +299,13 @@ def write_watchlist(panels, path=None):
 # =============================================================================
 OBS_QUERY_KEY = "obs"
 OBS_MAX_ITEMS = 30
+OBS_STATE_FILE = Path(__file__).with_name("obs_pool_state.json")
 
 
-def encode_obs_pool(pool: list) -> str:
-    raw = json.dumps(pool, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return base64.urlsafe_b64encode(zlib.compress(raw, 9)).decode("ascii")
-
-
-def decode_obs_pool(token) -> list:
-    """解码并清洗观察池链接参数；损坏/非法的内容一律当作空池，不影响看板。"""
-    if not token:
-        return []
-    if isinstance(token, (list, tuple)):
-        token = token[0] if token else ""
-    try:
-        blob = base64.urlsafe_b64decode(str(token).encode("ascii"))
-        decomp = zlib.decompressobj()
-        raw = decomp.decompress(blob, 65536)
-        if decomp.unconsumed_tail:
-            return []
-        data = json.loads(raw.decode("utf-8"))
-    except Exception:
-        return []
+def _clean_obs_items(data) -> list:
+    """清洗观察池条目列表（损坏/非法的内容一律忽略，不影响看板）。"""
     if not isinstance(data, list):
         return []
-
     out, seen = [], set()
     for item in data[:OBS_MAX_ITEMS]:
         if not isinstance(item, dict):
@@ -356,18 +339,88 @@ def decode_obs_pool(token) -> list:
     return out
 
 
-def load_obs_pool() -> list:
+def encode_obs_pool(pool: list, ts: float = None) -> str:
+    ts = round(time.time() if ts is None else float(ts), 3)
+    raw = json.dumps({"ts": ts, "pool": pool}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(zlib.compress(raw, 9)).decode("ascii")
+
+
+def decode_obs_state(token):
+    """解码链接参数 → (保存时间戳, 观察池条目)。兼容旧的「纯数组」token（时间戳按 0 算）。"""
+    if not token:
+        return 0.0, []
+    if isinstance(token, (list, tuple)):
+        token = token[0] if token else ""
     try:
-        return decode_obs_pool(st.query_params.get(OBS_QUERY_KEY, ""))
+        blob = base64.urlsafe_b64decode(str(token).encode("ascii"))
+        decomp = zlib.decompressobj()
+        raw = decomp.decompress(blob, 65536)
+        if decomp.unconsumed_tail:
+            return 0.0, []
+        data = json.loads(raw.decode("utf-8"))
     except Exception:
-        return []
+        return 0.0, []
+    ts = 0.0
+    if isinstance(data, dict):
+        try:
+            ts = round(float(data.get("ts", 0)), 3)
+        except Exception:
+            ts = 0.0
+        pool = data.get("pool")
+    else:
+        pool = data
+    return ts, _clean_obs_items(pool)
+
+
+def decode_obs_pool(token) -> list:
+    return decode_obs_state(token)[1]
+
+
+def _read_obs_file():
+    """读服务器上的观察池快照文件（obs_pool_state.json）→ (ts, pool)。"""
+    try:
+        raw = json.loads(OBS_STATE_FILE.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return 0.0, []
+    if isinstance(raw, dict):
+        try:
+            ts = round(float(raw.get("ts", 0)), 3)
+        except Exception:
+            ts = 0.0
+        return ts, _clean_obs_items(raw.get("pool"))
+    return 0.0, _clean_obs_items(raw)
+
+
+def _write_obs_file(pool: list, ts: float) -> None:
+    try:
+        payload = json.dumps({"ts": round(float(ts), 3), "pool": pool}, ensure_ascii=False, indent=2)
+        OBS_STATE_FILE.write_text(payload + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def load_obs_pool():
+    """读取观察池：链接 ?obs= 与服务器快照文件取「较新的一份」，返回 (pool, mode)。
+    mode = "file"（链接比服务器旧，已自动恢复最新记录）/ "legacy"（旧格式链接，需升级）/ ""（正常）。"""
+    url_ts, url_pool = decode_obs_state(st.query_params.get(OBS_QUERY_KEY, ""))
+    file_ts, file_pool = _read_obs_file()
+    if file_ts > url_ts + 1e-6 and file_pool != url_pool:
+        return file_pool, "file"
+    if url_pool and url_ts == 0.0:
+        return url_pool, "legacy"
+    if url_ts > file_ts + 1e-6:
+        _write_obs_file(url_pool, url_ts)
+    return url_pool, ""
 
 
 def save_obs_pool(pool: list) -> None:
-    """写回链接参数（空池则去掉 ?obs=）。"""
+    """同时写回服务器快照与链接参数（空池去掉 ?obs=，但记下清空时间，防止旧链接把旧状态复活）。"""
+    ts = round(time.time(), 3)
+    pool = list(pool or [])
+    _write_obs_file(pool, ts)
     try:
         if pool:
-            st.query_params[OBS_QUERY_KEY] = encode_obs_pool(pool)
+            st.query_params[OBS_QUERY_KEY] = encode_obs_pool(pool, ts)
         elif OBS_QUERY_KEY in st.query_params:
             del st.query_params[OBS_QUERY_KEY]
     except Exception:
@@ -1073,7 +1126,12 @@ with st.sidebar:
         st.warning(WATCHLIST_NOTE)
     st.caption("长期增删标的：改仓库里的 watchlist.json 即可，不用动代码。")
 
-obs_pool = load_obs_pool()
+obs_pool, _obs_mode = load_obs_pool()
+if _obs_mode in ("file", "legacy"):
+    # 把较新/旧格式的观察池写回链接：旧书签会被自动纠正为最新状态
+    save_obs_pool(obs_pool)
+    if _obs_mode == "file":
+        st.session_state["obs_healed"] = True
 
 if custom_mode:
     active_panels = [
@@ -1237,8 +1295,10 @@ with st.container(border=True):
         "把当前回踩观察区（金框）里的候选加入观察池。每天点「🔄 刷新实时行情」后自动检查："
         "一旦 RSI5 重回 50 上方且 RSI14 仍 ≥ 40（由左上进入右上），这里亮出 ✅ 确认；"
         "同时它从板块页脚的金框名单里消失，对应板块「右侧多头/企稳」计数 +1。"
-        "观察池保存在当前链接的 `?obs=` 参数里——收藏带参数的链接即可长期跟踪；换链接/清参数会丢失。"
+        "观察池同时记录在链接的 `?obs=` 参数和服务器快照里（以较新的一份为准），误开旧书签会自动恢复成最新状态；建议收藏带参数的最新链接。"
     )
+    if st.session_state.pop("obs_healed", False):
+        st.info("已自动恢复到你最新一次保存的观察池（刚才打开的是较旧的链接 / 书签，地址栏已同步为最新状态，重新收藏即可）。")
     if st.session_state.get("obs_flash"):
         _fkind, _fmsg = st.session_state.pop("obs_flash")
         (st.success if _fkind == "ok" else st.info)(_fmsg)
