@@ -168,7 +168,7 @@ DEFAULT_PANELS = [
         "tickers": [
             "TSLA", "SERV", "SYM", "DE", "MBLY", "LAZR",
             "AMBA", "QCOM", "ON", "ADI", "TXN", "MOG-A",
-            "BB",
+            "BB", "AGLT",
         ],
     },
     {
